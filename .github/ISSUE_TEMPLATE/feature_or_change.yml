@@ -1,0 +1,43 @@
+name: Feature or change
+description: Something Quartz Mailer should do, or do differently.
+labels: ["kind:enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep it short: people read an issue they can take in at a glance. Put long logs and traces in the last field or in an attached file. Mark every type, method, file and setting as code. To work on an issue, comment `/claim` on it first.
+  - type: checkboxes
+    id: before
+    attributes:
+      label: Before you file
+      options:
+        - label: I searched open and closed issues and pull requests for this, and linked any I found.
+          required: true
+        - label: This is not a security problem. A security problem goes to private vulnerability reporting (SECURITY.md), never to a public issue.
+          required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What you want
+      description: "What should be possible, in two or three sentences."
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: "The problem it solves and who has it."
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: What done looks like
+      description: "Checks a contributor can run, one per line: a spec name or a command, with its expected result."
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: More detail (optional)
+      description: "Alternatives you considered, links and open questions."

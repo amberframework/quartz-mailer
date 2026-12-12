@@ -1,0 +1,68 @@
+name: Contributor process
+
+# /claim assigns the commenter and adds the `claimed` label; /release hands the
+# issue back. Same commands as amberframework/amber (.github/CONTRIBUTING.md).
+#
+# Safety: comment text reaches the script only through environment variables,
+# never inside a `run:` line. The token asks for the least it needs. No
+# third-party action is used: the steps call the gh CLI on the runner.
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  claim-or-release:
+    name: Claim or release an issue
+    if: >-
+      !github.event.issue.pull_request && github.event.comment.user.type != 'Bot' &&
+      (contains(github.event.comment.body, '/claim') || contains(github.event.comment.body, '/release'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: contributor-process-claim-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      COMMENTER: ${{ github.event.comment.user.login }}
+      COMMENTER_ASSOCIATION: ${{ github.event.comment.author_association }}
+      COMMENT_BODY: ${{ github.event.comment.body }}
+    steps:
+      - name: Claim or release
+        shell: bash
+        run: |
+          set -euo pipefail
+          wants() { printf '%s\n' "$COMMENT_BODY" | tr -d '\r' | grep -qxE "[[:space:]]*$1[[:space:]]*" ; }
+          holders=()
+          while IFS= read -r login; do [ -n "$login" ] && holders+=("$login"); done < <(gh issue view "$ISSUE_NUMBER" --json assignees --jq '.assignees[].login')
+          holder_names="${holders[*]:-}"
+          state="$(gh issue view "$ISSUE_NUMBER" --json state --jq .state)"
+          if [ "$state" != "OPEN" ]; then
+            gh issue comment "$ISSUE_NUMBER" --body "This issue is closed, so there is nothing to claim or release."
+            exit 0
+          fi
+          if wants '/claim'; then
+            if [ "${#holders[@]}" -gt 0 ] && ! printf '%s\n' "${holders[@]}" | grep -qx "$COMMENTER"; then
+              gh issue comment "$ISSUE_NUMBER" --body "@${COMMENTER} this issue is held by ${holder_names}. Ask on the thread whether they want help, or pick another issue. Nothing changed."
+              exit 0
+            fi
+            gh issue edit "$ISSUE_NUMBER" --add-assignee "$COMMENTER" --add-label claimed
+            gh issue comment "$ISSUE_NUMBER" --body "Claimed by @${COMMENTER}. Open a draft pull request against the default branch with \`Closes #${ISSUE_NUMBER}\` in its description at your first commit. Comment \`/release\` if you stop."
+          elif wants '/release'; then
+            allowed=false
+            if [ "${#holders[@]}" -gt 0 ] && printf '%s\n' "${holders[@]}" | grep -qx "$COMMENTER"; then allowed=true; fi
+            case "$COMMENTER_ASSOCIATION" in OWNER|MEMBER|COLLABORATOR) allowed=true ;; esac
+            if [ "$allowed" != true ]; then
+              gh issue comment "$ISSUE_NUMBER" --body "@${COMMENTER} only the holder or a maintainer can release this issue. Nothing changed."
+              exit 0
+            fi
+            for holder in "${holders[@]}"; do gh issue edit "$ISSUE_NUMBER" --remove-assignee "$holder"; done
+            gh issue edit "$ISSUE_NUMBER" --remove-label claimed || true
+            gh issue comment "$ISSUE_NUMBER" --body "Released. The issue is ready for anyone to claim with \`/claim\`. The earlier branch stays, and the next person may build on it with credit."
+          fi

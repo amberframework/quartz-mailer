@@ -1,0 +1,71 @@
+name: Bug
+description: Quartz Mailer does something it should not, or fails to do what its docs say.
+labels: ["kind:bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Keep it short: people read an issue they can take in at a glance. Put long logs and traces in the last field or in an attached file. Mark every type, method, file and setting as code. To work on an issue, comment `/claim` on it first.
+  - type: checkboxes
+    id: before
+    attributes:
+      label: Before you file
+      options:
+        - label: I searched open and closed issues and pull requests for this, and linked any I found.
+          required: true
+        - label: This is not a security problem. A security problem goes to private vulnerability reporting (SECURITY.md), never to a public issue.
+          required: true
+  - type: textarea
+    id: what-is-wrong
+    attributes:
+      label: What is wrong
+      description: "The symptom a person would recognize, in two or three sentences."
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: "The smallest program or spec that shows it, as numbered steps."
+      placeholder: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: "What should happen."
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: "What happens instead, and how often."
+    validations:
+      required: true
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: "Quartz Mailer (version or commit), Crystal (`crystal-alpha --version`), and the operating system."
+      placeholder: |
+        Quartz Mailer: 
+        Crystal: 
+        Operating system: 
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: What done looks like
+      description: "Checks a contributor can run, one per line: a spec name or a command, with its expected result."
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: More detail (optional)
+      description: "Logs, traces, links and decisions already made."

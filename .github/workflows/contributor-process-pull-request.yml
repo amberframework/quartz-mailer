@@ -1,0 +1,72 @@
+name: Contributor process (pull request)
+
+# Runs on every pull request. It fails until the description links an issue
+# that carries the `claimed` label and is assigned to the pull request's
+# author: `Closes #N` or `Part of #N` (also Fixes, Resolves). A typo or a broken
+# link may say `No issue: <why>` instead. A person decides the merge.
+#
+# Safety: the title and description reach the script only through environment
+# variables. The token is read-only, so a fork's pull request can run it. The
+# run reads the issue; it never checks out or runs the pull request's code.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  issue-is-claimed-by-author:
+    name: Linked issue is claimed by the author
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+      PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+      PR_BODY: ${{ github.event.pull_request.body }}
+    steps:
+      - name: Check the link
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$PR_AUTHOR_TYPE" = "Bot" ]; then
+            echo "Pull request from a bot account ($PR_AUTHOR): no claim needed."
+            exit 0
+          fi
+          body="$(printf '%s' "$PR_BODY" | tr -d '\r')"
+          if printf '%s\n' "$body" | grep -qiE '^[[:space:]]*No issue:[[:space:]]*[^[:space:]<]'; then
+            echo "The description says No issue, with a reason."
+            exit 0
+          fi
+          numbers="$(printf '%s\n' "$body" | grep -oiE '(closes|fixes|resolves|part of)[[:space:]]+#[0-9]+' | grep -oE '[0-9]+' | sort -un || true)"
+          if [ -z "$numbers" ]; then
+            echo "::error::The description links no issue. Write 'Closes #N' (or 'Part of #N') for an issue you claimed with /claim, or 'No issue: <why>' for a typo or a broken link."
+            exit 1
+          fi
+          failed=0
+          for number in $numbers; do
+            if ! issue="$(gh api "repos/$GH_REPO/issues/$number" 2>/dev/null)"; then
+              echo "::error::#$number was not found in this repository."
+              failed=1; continue
+            fi
+            if [ "$(printf '%s' "$issue" | jq 'has("pull_request")')" = "true" ]; then
+              echo "::error::#$number is a pull request, not an issue."
+              failed=1; continue
+            fi
+            if ! printf '%s' "$issue" | jq -e '[.labels[].name] | index("claimed")' >/dev/null; then
+              echo "::error::#$number does not carry the claimed label. Comment /claim on the issue first."
+              failed=1; continue
+            fi
+            if ! printf '%s' "$issue" | jq -e --arg who "$PR_AUTHOR" '[.assignees[].login] | index($who)' >/dev/null; then
+              holders="$(printf '%s' "$issue" | jq -r '[.assignees[].login] | join(", ")')"
+              echo "::error::#$number is held by ${holders:-nobody}, not by $PR_AUTHOR. Claim it with /claim, or pick another issue."
+              failed=1; continue
+            fi
+            echo "#$number is claimed by $PR_AUTHOR."
+          done
+          exit "$failed"

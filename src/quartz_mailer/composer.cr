@@ -15,11 +15,11 @@ class Quartz::Composer
   end
 
   macro render(filename, layout, *args)
-    content = render("{{filename.id}}", {{*args}})
+    content = render("{{filename.id}}", {{args.splat}})
     render("layouts/{{layout.id}}")
   end
 
   macro render(filename, *args)
-    Kilt.render("src/views/{{filename.id}}", {{*args}})
+    Kilt.render("src/views/{{filename.id}}", {{args.splat}})
   end
 end
